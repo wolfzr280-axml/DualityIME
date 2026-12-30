@@ -1021,7 +1021,10 @@ void TextService::read_reply(const Json& r) {
 
 bool TextService::call(ITfContext* ctx, Json request) {
     Json reply;
-    if (!ask(request, reply)) {
+    ULONGLONG t0 = GetTickCount64();
+    bool asked = ask(request, reply);
+    ULONGLONG t1 = GetTickCount64();
+    if (!asked) {
         // the engine is gone: leave what is on screen and let keys through
         if (composition_ && comp_context_) {
             ComPtr<ITfContext> c = comp_context_;
@@ -1037,6 +1040,10 @@ bool TextService::call(ITfContext* ctx, Json request) {
     read_reply(reply);
     auto* commit = reply.get("commit");
     sync(ctx, commit && commit->is_string() ? wide(commit->as_string()) : std::wstring());
+    ULONGLONG t2 = GetTickCount64();
+    if (t2 - t0 >= 30)  // slow keys only: how long the engine took, and the app's edit
+        debug("slow key: engine " + std::to_string(t1 - t0) + " ms, edit " + std::to_string(t2 - t1) + " ms, comp=" +
+              std::to_string(state_.composition.size()) + " chars");
     auto* handled = reply.get("handled");
     return !handled || !handled->is_bool() || handled->as_bool();
 }
@@ -1581,9 +1588,10 @@ void TextService::place_ui(TfEditCookie ec, ITfContext* ctx) {
             // first character's width being one or two cells
             RECT first;
             if (at > 0 && char_rect(ec, ctx, 0, first) && EqualRect(&first, &out)) {
-                int cw = std::max<int>(1, (first.right - first.left) / (wide_char(state_.composition[0]) ? 2 : 1));
-                out.left = first.left + cells(state_.composition, at) * cw;
-                out.right = out.left + (wide_char(state_.composition[at]) ? 2 : 1) * cw;
+                int w = first.right - first.left, c0 = wide_char(state_.composition[0]) ? 2 : 1;
+                int n = cells(state_.composition, at);  // (MulDiv: half of an odd width is not rounded at every character)
+                out.left = first.left + MulDiv(n, w, c0);
+                out.right = first.left + MulDiv(n + (wide_char(state_.composition[at]) ? 2 : 1), w, c0);
             }
             return true;
         }
