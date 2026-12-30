@@ -339,8 +339,9 @@ void CandidateWindow::place_near(const RECT& text_rect) {
     RECT work = work_area(text_rect);
     int x = std::min<int>(text_rect.left, work.right - w);
     x = std::max<int>(x, work.left);
-    int y = text_rect.bottom + static_cast<int>(4 * s);
-    if (y + h > work.bottom) y = text_rect.top - h - static_cast<int>(4 * s);  // no room below: go above
+    int gap = static_cast<int>((4 + offset_y) * s);
+    int y = text_rect.bottom + gap;
+    if (y + h > work.bottom) y = text_rect.top - h - gap;  // no room below: go above
     place(x, y, w, h);
 }
 

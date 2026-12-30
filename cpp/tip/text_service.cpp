@@ -1007,6 +1007,7 @@ void TextService::read_reply(const Json& r) {
         cfg_.ctrl_punct = flag("ctrl_full_punct", true);
         cfg_.cand_font = wide(text("cand_font", "Microsoft JhengHei UI"));
         cfg_.cand_font_size = number("cand_font_size", 18);
+        cfg_.cand_offset_y = std::clamp(number("cand_offset_y", 0), 0, 100);
         cfg_.game_keys = flag("game_keys", true);
         cfg_.simplified = flag("simplified", false);
         cfg_.simplified_hotkey = flag("simplified_hotkey", false);
@@ -1611,6 +1612,7 @@ void TextService::place_ui(TfEditCookie ec, ITfContext* ctx) {
             cand_win_->on_expand = [this] { candidates_op("expand"); };
             cand_win_->on_fold = [this] { candidates_op("fold"); };
         }
+        cand_win_->offset_y = cfg_.cand_offset_y;
         if (state_.cand_expanded)
             cand_win_->show_grid(state_.cand_grid, state_.cand_grid_index, state_.cand_first, state_.cand_pages,
                                  cfg_.cand_font, cfg_.cand_font_size, state_.cand_labels, comp_rc);

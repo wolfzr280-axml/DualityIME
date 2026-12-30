@@ -29,6 +29,7 @@ const Json& Config::defaults() {
         j["game_keys"] = Json(true);         // 遊戲中 Shift 交給遊戲 (#31): in games keys go straight through, but in a text box
         j["cand_font"] = Json("Microsoft JhengHei UI");
         j["cand_font_size"] = Json(18);
+        j["cand_offset_y"] = Json(0);        // the candidate window moved down this much more (px at 96 dpi): apps that report the text too high
         j["cand_per_row"] = Json(1);         // 1 = vertical list, 9 = one row (written on with cand_layout)
         j["cand_layout"] = Json("");         // "column", "row", "grid"; "" = by cand_per_row (candlayout.h, #23)
         j["cand_keys"] = Json("123456789");  // the candidate keys, one of cand_key_sets()

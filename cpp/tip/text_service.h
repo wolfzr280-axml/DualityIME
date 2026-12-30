@@ -115,6 +115,7 @@ private:
         bool ctrl_punct = true;  // Ctrl + a punctuation key types its full-width mark (the setting ctrl_full_punct)
         std::wstring cand_font = L"Microsoft JhengHei UI";
         int cand_font_size = 18;
+        int cand_offset_y = 0;  // the candidate window this much lower (px at 96 dpi)
         bool simplified = false;         // 簡體輸出 (#32): shown and sent in Simplified characters
         bool simplified_hotkey = false;  // ...switched with the key below (off: the key is the app's)
         UINT script_vk = 0;              // simplified_key: the key and its modifiers (parse_hotkey)

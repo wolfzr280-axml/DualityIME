@@ -30,6 +30,7 @@ DEFAULTS = {
                                 # through unless the focus has a caret; off: games are typed in like any program
     "cand_font": "Microsoft JhengHei UI",
     "cand_font_size": 18,
+    "cand_offset_y": 0,         # the candidate window moved down this much more (px at 96 dpi)
     "cand_per_row": 1,          # 1 = vertical list, 9 = one row (written on with cand_layout, for versions before it)
     "cand_layout": "",          # "column", "row", "grid"; "" = by cand_per_row (engine/candlayout.py, #23)
     "cand_keys": "123456789",   # the candidate keys, one of candlayout.KEY_SETS

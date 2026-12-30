@@ -721,10 +721,14 @@ function candLayoutRows() {
 function pageLook() {
   const sizes = [[14, "小"], [18, "中"], [22, "大"], [26, "特大"]];
   const near = sizes.reduce((a, b) => (Math.abs(b[0] - S.config.cand_font_size) < Math.abs(a[0] - S.config.cand_font_size) ? b : a))[0];
+  const offsets = [[0, "無"], [8, "小"], [16, "中"], [28, "大"]];
+  const offset = Number(S.config.cand_offset_y) || 0;
+  const nearOffset = offsets.reduce((a, b) => (Math.abs(b[0] - offset) < Math.abs(a[0] - offset) ? b : a))[0];
   return [
     h("h1", {}, "外觀"),
     card(
       row("候選字視窗大小", "調整按 ↓ 選字時，候選字視窗與字體的顯示尺寸", segments(sizes, near, (v) => setConfig("cand_font_size", v), "候選字視窗大小")),
+      row("候選字視窗間距", "候選字視窗擋到正在打的字時，把它往下（或上）多移開一點", segments(offsets, nearOffset, (v) => setConfig("cand_offset_y", v), "候選字視窗間距")),
       ...candLayoutRows(),
       row("符號鍵盤位置", "按「`」叫出的符號鍵盤可自由拖曳並記憶位置",
         h("button", { class: "btn", onclick: async () => { await api("resetKeyboard"); toast("已重設，符號鍵盤下次將跟隨游標顯示"); } }, "重設為跟隨游標")),

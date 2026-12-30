@@ -75,6 +75,7 @@ public:
     // `columns` in all; labels only in the column with the selection
     void show_grid(const std::vector<std::wstring>& items, int index, int first, int columns,
                    const std::wstring& font, int font_size, const std::wstring& labels, const RECT& text_rect);
+    int offset_y = 0;  // kept this much more clear of the text (px at 96 dpi; the setting cand_offset_y)
 
 protected:
     void draw(HDC dc, int w, int h) override;
