@@ -1575,7 +1575,18 @@ void TextService::place_ui(TfEditCookie ec, ITfContext* ctx) {
     }
     auto rect_of = [&](int at, RECT& out) {
         if (at < 0 || at >= len) return false;
-        if (!terminal) return char_rect(ec, ctx, at, out);
+        if (!terminal) {
+            if (!char_rect(ec, ctx, at, out)) return false;
+            // apps that report every character at the first one's place (herdr, GPUI): worked out from there, the
+            // first character's width being one or two cells
+            RECT first;
+            if (at > 0 && char_rect(ec, ctx, 0, first) && EqualRect(&first, &out)) {
+                int cw = std::max<int>(1, (first.right - first.left) / (wide_char(state_.composition[0]) ? 2 : 1));
+                out.left = first.left + cells(state_.composition, at) * cw;
+                out.right = out.left + (wide_char(state_.composition[at]) ? 2 : 1) * cw;
+            }
+            return true;
+        }
         if (!have_cell) return false;
         int h = cell.bottom - cell.top, cw = cell.right - cell.left;
         if (cw < h / 4 || cw > h) cw = std::max(1, h / 2);  // (one cell: about half as wide as high)
