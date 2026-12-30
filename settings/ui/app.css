@@ -136,6 +136,7 @@ select.select { height: 32px; border: 1px solid var(--control-line); border-radi
 .btn.primary { border-color: var(--accent); background: var(--accent); color: var(--accent-text); font-weight: 500; }
 .btn.primary:hover { filter: brightness(1.08); }
 .btn.danger { border-color: var(--danger); color: var(--danger); background: transparent; }
+.btn-row { display: flex; gap: 8px; }
 .btn:disabled { opacity: .5; cursor: default; transform: none; }
 
 

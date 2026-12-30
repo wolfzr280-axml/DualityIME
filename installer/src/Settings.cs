@@ -211,7 +211,7 @@ public class Backend {
         { "autocorrect", false }, { "long_sentence", true }, { "lm_context", true }, { "lm_model", "light" },
         { "lm_context_len_plus", 64 }, { "lm_context_len_max", 64 }, { "punctuation", "half" }, { "space", "half" },
         { "full_width", false }, { "ctrl_full_punct", true }, { "symbols_stay_open", false }, { "preview", "keys_hint" }, { "shift_toggle", true }, { "start_mode", "mixed" },
-        { "completion", true }, { "remember_words", true }, { "forget_words", 0 }, { "forget_emails", 0 }, { "import_memory", 0 }, { "lookup", true },
+        { "completion", true }, { "remember_words", true }, { "forget_words", 0 }, { "forget_emails", 0 }, { "import_memory", 0 }, { "forget_items", 0 }, { "lookup", true },
         { "lookup_size", "small" }, { "game_keys", true }, { "cand_font", "Microsoft JhengHei UI" },
         { "cand_font_size", 18 }, { "cand_offset_y", 0 }, { "cand_per_row", 1 }, { "cand_layout", "" }, { "cand_keys", "123456789" },
         { "cand_columns", 0 },
@@ -240,6 +240,8 @@ public class Backend {
                 WriteConfig(c);
                 return 0;
             }
+            case "memoryList": return MemoryList();
+            case "forgetItems": ForgetItems(a); return 0;
             case "system": return RunSystem("state", 0);
             case "setSystem": return RunSystem(Str(a, "action"), Bool(a, "on") ? 1 : 0);
             case "openDataFolder":
@@ -398,6 +400,7 @@ public class Backend {
             if (user != null) { user.Remove("phrases"); user.Remove("english"); user.Remove("words"); }
         }
         if (clearEmails && user != null) user.Remove("emails");
+        DropPending(user);
         if (user != null) {
             var phrases = user.ContainsKey("phrases") ? user["phrases"] as Dictionary<string, object> : null;
             if (phrases != null)
@@ -433,6 +436,95 @@ public class Backend {
             }
         }
         return new[] { habits, emails, simplified };
+    }
+
+    // ---- 管理記憶: forget-items.json, read by the engine (lexicon UserModel.forget_items) at its next key --------------
+    string ForgetPath { get { return Path.Combine(dataDir, "forget-items.json"); } }
+
+    // what forget-items.json holds still (the engine not there yet): {"phrases": [[reading key, phrase]...], "words": [...],
+    // "emails": [...]}
+    Dictionary<string, object> PendingForget() {
+        Dictionary<string, object> p = null;
+        try { p = json.DeserializeObject(File.ReadAllText(ForgetPath, Encoding.UTF8)) as Dictionary<string, object>; } catch { }
+        var d = new Dictionary<string, object>();
+        foreach (string k in new[] { "phrases", "words", "emails" })
+            d[k] = new List<object>(p != null && p.ContainsKey(k) && p[k] is object[] ? (object[])p[k] : new object[0]);
+        return d;
+    }
+
+    // user.json as the engine is about to leave it: the items still waiting in forget-items.json taken out
+    void DropPending(Dictionary<string, object> user) {
+        if (user == null || !File.Exists(ForgetPath)) return;
+        var pending = PendingForget();
+        var phrases = user.ContainsKey("phrases") ? user["phrases"] as Dictionary<string, object> : null;
+        foreach (object item in (List<object>)pending["phrases"]) {
+            var pair = item as object[];
+            if (pair == null || pair.Length != 2 || !(pair[0] is string) || !(pair[1] is string) || phrases == null) continue;
+            var bucket = phrases.ContainsKey((string)pair[0]) ? phrases[(string)pair[0]] as Dictionary<string, object> : null;
+            if (bucket != null) bucket.Remove((string)pair[1]);
+        }
+        foreach (string kind in new[] { "words", "emails" }) {
+            var table = user.ContainsKey(kind) ? user[kind] as Dictionary<string, object> : null;
+            if (table == null) continue;
+            foreach (object w in (List<object>)pending[kind])
+                if (w is string) table.Remove((string)w);
+        }
+    }
+
+    // 管理記憶's lists: {"phrases": [[reading key, phrase, count, day]...], "words": [[word, count, day]...], "emails": ...},
+    // what 全部清除 or a deletion the engine has not done yet is about to take already gone (as RememberedCount)
+    public Dictionary<string, object> MemoryList() {
+        Dictionary<string, object> user = null;
+        try { user = json.DeserializeObject(File.ReadAllText(Path.Combine(dataDir, "user.json"), Encoding.UTF8)) as Dictionary<string, object>; } catch { }
+        var config = ReadConfig();
+        if (user != null && Long(config, "forget_words") > Long(user, "forgot")) { user.Remove("phrases"); user.Remove("words"); }
+        if (user != null && Long(config, "forget_emails") > Long(user, "forgot_emails")) user.Remove("emails");
+        DropPending(user);
+        var used = user != null && user.ContainsKey("used") ? user["used"] as Dictionary<string, object> : null;
+        Func<string, Dictionary<string, object>> table = (k) => user != null && user.ContainsKey(k) ? user[k] as Dictionary<string, object> : null;
+        Func<string, Dictionary<string, object>> days = (k) => used != null && used.ContainsKey(k) ? used[k] as Dictionary<string, object> : null;
+        Func<Dictionary<string, object>, string, object> day = (d, k) => d != null && d.ContainsKey(k) ? d[k] : null;
+        var phrases = new List<object>();
+        var ph = table("phrases");
+        var phDays = days("phrases");
+        if (ph != null)
+            foreach (var kv in ph) {
+                var bucket = kv.Value as Dictionary<string, object>;
+                if (bucket == null) continue;
+                var bucketDays = phDays != null && phDays.ContainsKey(kv.Key) ? phDays[kv.Key] as Dictionary<string, object> : null;
+                foreach (var p in bucket) phrases.Add(new object[] { kv.Key, p.Key, p.Value, day(bucketDays, p.Key) });
+            }
+        var result = new Dictionary<string, object> { { "phrases", phrases } };
+        foreach (string kind in new[] { "words", "emails" }) {
+            var list = new List<object>();
+            var t = table(kind);
+            var td = days(kind);
+            if (t != null) foreach (var kv in t) list.Add(new object[] { kv.Key, kv.Value, day(td, kv.Key) });
+            result[kind] = list;
+        }
+        return result;
+    }
+
+    // 管理記憶's 刪除: the items added to forget-items.json (a deletion the engine has not done yet kept), forget_items bumped
+    void ForgetItems(Dictionary<string, object> a) {
+        var pending = PendingForget();
+        foreach (string kind in new[] { "phrases", "words", "emails" }) {
+            var items = a.ContainsKey(kind) ? a[kind] as object[] : null;
+            if (items == null) continue;
+            foreach (object item in items) {
+                var pair = item as object[];
+                if (kind == "phrases" ? pair != null && pair.Length == 2 && pair[0] is string && pair[1] is string : item is string)
+                    ((List<object>)pending[kind]).Add(item);
+            }
+        }
+        Directory.CreateDirectory(dataDir);
+        string tmp = ForgetPath + ".tmp";
+        File.WriteAllText(tmp, json.Serialize(pending), new UTF8Encoding(false));
+        File.Copy(tmp, ForgetPath, true);
+        File.Delete(tmp);
+        var c = ReadConfig();  // (after the file: the engine reads it when the counter goes up)
+        c["forget_items"] = Convert.ToInt32(c.ContainsKey("forget_items") ? c["forget_items"] : 0) + 1;
+        WriteConfig(c);
     }
 
     // a counter in config.json or user.json (0 when missing or not a number)

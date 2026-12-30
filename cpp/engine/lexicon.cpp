@@ -1471,6 +1471,47 @@ void UserModel::forget_emails(int counter) {
     }
 }
 
+void UserModel::forget_items(int counter) {
+    if (counter <= forgot_items || path_.empty() || keep_files_) return;
+    forgot_items = counter;
+    size_t slash = path_.find_last_of(L"\\/");
+    std::wstring path = (slash == std::wstring::npos ? std::wstring() : path_.substr(0, slash + 1)) + L"forget-items.json";
+    std::string text;
+    if (!read_file(path, text)) return;
+    _wremove(path.c_str());
+    bool ok = false;
+    Json data = Json::parse(text, &ok);
+    if (!ok || !data.is_object()) return;
+    bool was_simplified = simplified;
+    set_simplified(false);  // (from the shared memory, as import_memory, #32)
+    if (auto* ph = data.get("phrases"); ph && ph->is_array())
+        for (auto& item : ph->items()) {
+            if (!item.is_array() || item.items().size() != 2 || !item.items()[0].is_string() ||
+                !item.items()[1].is_string())
+                continue;
+            ustr key = from_utf8(item.items()[0].as_string()), phrase = from_utf8(item.items()[1].as_string());
+            if (auto* b = phrases.find(key)) {
+                b->erase(phrase);
+                if (!b->size()) phrases.erase(key);
+            }
+            if (auto* d = phrase_used.find(key)) {
+                d->erase(phrase);
+                if (!d->size()) phrase_used.erase(key);
+            }
+        }
+    struct Kind { const char* name; OrderedMap<std::string, double>& counts; OrderedMap<std::string, int>& days; };
+    for (const Kind& k : {Kind{"words", words, word_used}, Kind{"emails", emails, email_used}})
+        if (auto* list = data.get(k.name); list && list->is_array())
+            for (auto& w : list->items())
+                if (w.is_string()) {
+                    k.counts.erase(w.as_string());
+                    k.days.erase(w.as_string());
+                }
+    ++words_version_;
+    save();
+    set_simplified(was_simplified);
+}
+
 void UserModel::import_memory(int counter) {
     // a pick in both keeps the higher count and the later day: the same backup twice adds nothing
     // (see lexicon.py)

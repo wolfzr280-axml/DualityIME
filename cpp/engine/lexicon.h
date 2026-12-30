@@ -264,6 +264,9 @@ public:
     void forget_emails(int counter);  // ...with 一併清除記住的 Email ticked
     // a backup restored (counter bumped): merge import-memory.json next to user.json, then remove it
     void import_memory(int counter);
+    // 管理記憶 (the settings tool bumped counter): the items in forget-items.json, next to user.json, forgotten, then
+    // the file removed - {"phrases": [[reading key, phrase]...], "words": [word...], "emails": [address...]}
+    void forget_items(int counter);
     std::vector<std::string> words_starting(const std::string& prefix, size_t limit = 3) const;
     // keys, COMPLETION_START_KEYS at least, are the start of what Tab would complete, whatever the case (#54: a063 of a
     // remembered address a06...@ is English, not 蠻3; mp3t of an English word mp3tag sent twice; engine/lexicon.py)
@@ -303,6 +306,7 @@ public:
     int forgot = 0;         // last Config forget_words handled
     int forgot_emails = 0;  // last Config forget_emails handled
     int imported = 0;  // last Config import_memory handled (not kept: the file is gone once merged)
+    int forgot_items = 0;  // last Config forget_items handled (not kept: the file is gone once done)
     std::unordered_map<ustr, std::vector<ustr>> custom;  // 個人詞庫: reading key -> phrases
     std::vector<ustr> custom_order;                      // ...its reading keys in dictionary.json's order
     std::vector<std::string> custom_words;               // 個人詞庫's English words, as written (Kazuma)

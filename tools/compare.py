@@ -462,6 +462,7 @@ CONFIGS = [
     {"autocorrect": True, "preview": "zhuyin", "punctuation": "full", "space": "full"},
     {"full_width": True, "completion": False, "remember_words": False, "cand_per_row": 9},
     {"import_memory": 1,  # a backup restored (備份與還原): IMPORTED is merged before typing
+     "forget_items": 1,  # ...and some of it deleted (管理記憶): FORGOTTEN
      "symbols_stay_open": True},  # (符號鍵盤選完不關, #49: not a config of its own - /code-review; not with the one
                                   # alone with full-width marks and spaces: keys after an open keyboard are symbols)
     {"autocorrect": True},  # 注音自動校正
@@ -502,6 +503,9 @@ AUTOCORRECT = {"format": 1, "standard": {"picks": {"si3": {"ㄋㄧˇ": 3}, "817"
                "eten": {"picks": {"cl3": {"": 5}}, "used": {"cl3": {"": 20000}}}}
 
 # (字 and 像 written for good: repick may not put them into 自由, 現象 - variant_is_written, VARIANT_PAIR)
+# 管理記憶: items deleted from IMPORTED, one reading of a phrase kept (適用 goes, 是用 stays)
+FORGOTTEN = {"phrases": [["ㄗˋ", "字"], ["ㄕˋ-ㄩㄥˋ", "適用"], ["ㄋㄧˇ", "沒有"], "bad"], "words": ["python", 5],
+             "emails": ["kazumasan@example.com"]}
 IMPORTED = {"phrases": {"ㄊㄞˊ-ㄨㄢ": {"臺灣": 30}, "ㄋㄧˇ-ㄏㄠˇ": {"妳好": 12}, "ㄗˋ": {"字": 7}, "ㄒㄧㄤˋ": {"像": 8},
                         # (#47: 不對 picked clearly more than 部隊; 頁 picked often, 妳 for good)
                         "ㄅㄨˋ-ㄉㄨㄟˋ": {"不對": 4, "部隊": 1}, "ㄧㄝˋ": {"頁": 5, "夜": 1}, "ㄋㄧˇ": {"妳": 10},
@@ -540,6 +544,8 @@ def compare(cases, config, tmp):
             files.append(("quick_fill.json", QUICK_FILL))
         if config.get("import_memory"):
             files.append(("import-memory.json", IMPORTED))
+        if config.get("forget_items"):
+            files.append(("forget-items.json", FORGOTTEN))
         files.append(("keys.json", AUTOCORRECT))
         for name, data in files:
             with open(os.path.join(tmp, side, name), "w", encoding="utf-8") as f:

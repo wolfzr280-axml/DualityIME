@@ -7380,6 +7380,54 @@ class ImportMemoryTest(unittest.TestCase):
         self.assertIsNone(u.corrections.choice("si3"))
 
 
+class ForgetItemsTest(unittest.TestCase):
+    """管理記憶: the settings tool puts forget-items.json next to user.json and bumps forget_items;
+    the engine forgets those items, one reading of a phrase at a time, and removes the file."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.path = os.path.join(self.tmp.name, "user.json")
+        self.file = os.path.join(self.tmp.name, "forget-items.json")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_forgets_the_items_and_removes_the_file(self):
+        import json
+        u = UserModel(self.path, today=lambda: 1000)
+        u.learn_phrase("ㄌㄜ˙", "了")
+        u.learn_phrase("ㄌㄧㄠˇ", "了")
+        u.learn_phrase("ㄕˋ-ㄩㄥˋ", "適用")
+        u.learn_phrase("ㄕˋ-ㄩㄥˋ", "試用")
+        for w in ("python", "python", "me@example.com"):
+            u.learn_word(w)
+        u.save()
+        self.assertIn("python", u.words)
+        self.assertIn("me@example.com", u.emails)
+        with open(self.file, "w", encoding="utf-8") as f:
+            json.dump({"phrases": [["ㄌㄜ˙", "了"], ["ㄕˋ-ㄩㄥˋ", "適用"], ["ㄋㄧˇ", "沒有"], "bad", ["x"]],
+                       "words": ["python", 3], "emails": ["me@example.com"]}, f, ensure_ascii=False)
+        u.forget_items(1)
+        self.assertFalse(os.path.exists(self.file))
+        self.assertNotIn("ㄌㄜ˙", u.phrases)  # (its only phrase gone: the reading too)
+        self.assertNotIn("ㄌㄜ˙", u.phrase_used)
+        self.assertEqual(u.phrases["ㄌㄧㄠˇ"], {"了": 1})  # the other reading kept
+        self.assertEqual(list(u.phrases["ㄕˋ-ㄩㄥˋ"]), ["試用"])
+        self.assertNotIn("python", u.words)
+        self.assertNotIn("me@example.com", u.emails)
+        again = UserModel(self.path, today=lambda: 1000)  # saved
+        self.assertNotIn("ㄌㄜ˙", again.phrases)
+        self.assertNotIn("python", again.words)
+        # the same counter again, or a file that is not JSON: nothing happens
+        u.learn_word("python")
+        u.forget_items(1)
+        self.assertIn("python", u.words)
+        with open(self.file, "w", encoding="utf-8") as f:
+            f.write("not json")
+        u.forget_items(2)
+        self.assertIn("python", u.words)
+
+
 class FadingTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

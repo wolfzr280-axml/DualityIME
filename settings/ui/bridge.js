@@ -30,6 +30,13 @@ const api = (() => {
     cand_layout: "", cand_keys: "123456789", cand_columns: 0, appearance: {},
     simplified: false, simplified_hotkey: false, simplified_key: "Ctrl+F1"
   };
+  const today = Math.floor(Date.now() / 86400000);
+  const memory = {  // 管理記憶's lists (Settings.cs MemoryList)
+    phrases: [["ㄌㄜ˙", "了", 12, today], ["ㄌㄧㄠˇ", "了", 2, today - 3], ["ㄩㄢˇ-ㄌㄧˊ", "遠離", 1, today - 1],
+      ["ㄕˋ-ㄩㄥˋ", "試用", 4, null]],
+    words: [["admin", 11, today], ["python", 5, today - 2]],
+    emails: [["me@example.com", 3, today - 10]]
+  };
   const dict = { words: [["華碩", "ㄏㄨㄚˊ ㄕㄨㄛˋ"]], shortcuts: [["addr", "台北市信義區…"]] };
   const images = {};  // 自訂外觀's photos: file -> data: URL
   // (the samples a new install starts with, #33: Settings.cs QuickFillSamples)
@@ -45,6 +52,11 @@ const api = (() => {
         remembered: 12, rememberedEmails: 2, rememberedSimplified: null, words: dict.words.length, shortcuts: dict.shortcuts.length, quickFill: quickFill.length, beta: false, canUpdate: true, hasPime: false, dark: false };
       case "setConfig": config[args.key] = args.value; return config;
       case "forgetWords": return 0;
+      case "memoryList": return JSON.parse(JSON.stringify(memory));
+      case "forgetItems":
+        memory.phrases = memory.phrases.filter((r) => !(args.phrases || []).some(([k, p]) => k === r[0] && p === r[1]));
+        for (const kind of ["words", "emails"]) memory[kind] = memory[kind].filter((r) => !(args[kind] || []).includes(r[0]));
+        return 0;
       case "system": return wait(400, sys);
       case "setSystem": sys[args.action] = args.on; return wait(300, sys);
       case "dictionary": return dict;

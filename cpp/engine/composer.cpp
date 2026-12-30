@@ -2638,6 +2638,7 @@ Composer::Composer(SyllableTable& table, const Lexicon& lexicon, const English& 
     table_.set_custom(user.custom_order);  // (the readings of 個人詞庫 are syllables too)
     user.corrections.enable(true);  // (代碼記憶 counts with the setting off too)
     user.import_memory(config.number("import_memory"));  // a backup restored while the engine was off
+    user.forget_items(config.number("forget_items"));    // ...or items deleted (管理記憶)
     user.set_simplified(config.flag("simplified"));  // 簡體輸出 (#32)
     reset();
 }
@@ -2754,6 +2755,7 @@ void Composer::settings_changed() {
     user.forget_words(config.number("forget_words"));
     user.forget_emails(config.number("forget_emails"));
     user.import_memory(config.number("import_memory"));
+    user.forget_items(config.number("forget_items"));
     if (user.simplified != config.flag("simplified")) {  // 簡體輸出 switched in the settings (#32)
         user.set_simplified(config.flag("simplified"));
         if (!config.flag("simplified")) drop_mainland_picks();

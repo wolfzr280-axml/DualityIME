@@ -526,7 +526,8 @@ function pageComplete() {
       row("已記憶項目", S.rememberedSimplified == null  // (簡體輸出 never used: as before, #32)
         ? `目前已記住 ${S.remembered} 筆打字習慣、${S.rememberedEmails} 個 Email`
         : `目前已記住 繁體 ${S.remembered} 筆、簡體 ${S.rememberedSimplified} 筆打字習慣，${S.rememberedEmails} 個 Email`,
-        h("button", { class: "btn", onclick: forgetMemory }, "全部清除")))
+        h("div", { class: "btn-row" }, h("button", { class: "btn", onclick: manageMemory }, "管理"),
+          h("button", { class: "btn", onclick: forgetMemory }, "全部清除"))))
   ];
 }
 
@@ -542,6 +543,99 @@ async function forgetMemory() {
   await api("forgetWords", { emails: emails.checked });
   toast("已清除");
   // the counts of 已記憶項目 again: the settings tool counts what the engine clears at its next key as gone
+  S = await api("state");
+  if (current === "complete") show("complete");
+}
+
+// 管理記憶: the typing memory one item at a time - 選字習慣 (each reading of a phrase on its own), 英文單字, Email;
+// 刪除 goes to the engine (forget-items.json, Settings.cs ForgetItems), the lists leave the items out at once
+const MEMORY_TABS = [["phrases", "選字習慣"], ["words", "英文單字"], ["emails", "Email"]];
+const TONES = /[ˊˇˋ˙]/g;
+
+async function manageMemory() {
+  let lists = await api("memoryList");
+  let tab = "phrases", order = "recent";
+  const checked = new Set();  // "tabkeyphrase"
+  const id = (r) => tab === "phrases" ? `${r[0]}${r[1]}` : r[0];
+  const tbody = h("tbody");
+  const tabsBox = h("div");
+  const search = h("input", { class: "text-input fill-search", type: "search", placeholder: "搜尋詞、注音或英文", "aria-label": "搜尋" });
+  const sort = h("select", { class: "select", "aria-label": "排序",
+    onchange: (e) => { order = e.target.value; draw(); } },
+    h("option", { value: "recent" }, "最近使用"), h("option", { value: "count" }, "次數多到少"), h("option", { value: "text" }, "依字排序"));
+  const all = h("input", { type: "checkbox", "aria-label": "全選" });
+  const del = h("button", { class: "btn danger", disabled: true }, "刪除選取的項目");
+  const picked = h("span", { class: "row-desc" });
+  const head = h("thead");
+  const day = (d) => {
+    if (typeof d !== "number") return "—";
+    const t = new Date(d * 86400000);
+    return `${t.getFullYear()}/${t.getMonth() + 1}/${t.getDate()}`;
+  };
+  const times = (n) => `${Math.max(1, Math.round(Number(n) || 0))} 次`;
+  function shown() {
+    const q = search.value.trim().toLowerCase(), qz = q.replace(TONES, "");
+    const rows = lists[tab].filter((r) => {
+      if (!q) return true;
+      if (tab !== "phrases") return r[0].toLowerCase().includes(q);
+      return r[1].toLowerCase().includes(q) || r[0].replace(TONES, "").includes(qz);
+    });
+    const n = tab === "phrases" ? 2 : 1;  // (the count's place)
+    if (order === "recent") rows.sort((a, b) => (b[n + 1] || 0) - (a[n + 1] || 0));
+    else if (order === "count") rows.sort((a, b) => (Number(b[n]) || 0) - (Number(a[n]) || 0));
+    else rows.sort((a, b) => (tab === "phrases" ? a[1] : a[0]).localeCompare(tab === "phrases" ? b[1] : b[0], "zh-Hant"));
+    return rows;
+  }
+  function draw() {
+    tabsBox.replaceChildren(segments(MEMORY_TABS.map(([v, t]) => [v, `${t} ${lists[v].length}`]), tab,
+      (v) => { tab = v; checked.clear(); search.value = ""; draw(); }, "記憶的種類"));
+    const phrases = tab === "phrases";
+    head.replaceChildren(h("tr", {}, h("th", { style: "width:36px" }, all), h("th", {}, phrases ? "詞" : tab === "words" ? "英文單字" : "Email"),
+      ...(phrases ? [h("th", {}, "注音")] : []), h("th", { style: "width:70px" }, "次數"), h("th", { style: "width:96px" }, "最後使用")));
+    const rows = shown();
+    const seen = new Set(rows.map(id));
+    for (const k of [...checked]) if (!seen.has(k)) checked.delete(k);  // (only rows shown stay checked)
+    tbody.replaceChildren(...rows.map((r) => {
+      const k = id(r);
+      const box = h("input", { type: "checkbox", "aria-label": "選取" });
+      box.checked = checked.has(k);
+      box.addEventListener("change", () => { box.checked ? checked.add(k) : checked.delete(k); sync(rows.length); });
+      return phrases
+        ? h("tr", {}, h("td", {}, box), h("td", { class: "fill-text" }, r[1]), h("td", { class: "row-desc" }, r[0].replace(/-/g, " ")),
+            h("td", {}, times(r[2])), h("td", { class: "row-desc" }, day(r[3])))
+        : h("tr", {}, h("td", {}, box), h("td", { class: "fill-text" }, r[0]), h("td", {}, times(r[1])), h("td", { class: "row-desc" }, day(r[2])));
+    }));
+    if (!rows.length)
+      tbody.append(h("tr", {}, h("td", { colspan: phrases ? 5 : 4, class: "row-desc" }, lists[tab].length ? "沒有符合的項目" : "目前沒有記住任何項目")));
+    sync(rows.length);
+  }
+  function sync(n) {
+    del.disabled = !checked.size;
+    all.checked = n > 0 && checked.size === n;
+    picked.textContent = checked.size ? `已選 ${checked.size} 項` : "";
+  }
+  all.addEventListener("change", () => { checked.clear(); if (all.checked) shown().forEach((r) => checked.add(id(r))); draw(); });
+  search.addEventListener("input", () => { checked.clear(); draw(); });
+  del.addEventListener("click", async () => {
+    const what = tab === "phrases" ? "下次打同樣的注音時，這些詞不會再優先出現。" : "這些項目不會再出現在 Tab 補字的提示裡，再打過幾次才會重新記住。";
+    const ok = await dialog("刪除記憶", h("p", { class: "row-desc", style: "font-size:14px" }, `確定要刪除選取的 ${checked.size} 項嗎？${what}此操作無法復原。`),
+      [{ text: "取消", value: false }, { text: "刪除", kind: "danger", value: true }]);
+    if (!ok) return;
+    const items = lists[tab].filter((r) => checked.has(id(r))).map((r) => (tab === "phrases" ? [r[0], r[1]] : r[0]));
+    try { await api("forgetItems", { [tab]: items }); toast(`已刪除 ${items.length} 項`); }
+    catch (e) { toast(e && e.message ? e.message : "刪除失敗，請再試一次"); }
+    checked.clear();
+    lists = await api("memoryList");
+    draw();
+  });
+  const body = h("div", {},
+    h("p", { class: "row-desc" }, "輸入法從你的打字中記住的項目。刪除後，下次按鍵時生效；同一個詞的其他注音不受影響。"),
+    tabsBox,
+    h("div", { class: "fill-bar" }, sort, picked, h("span", { class: "spacer" }), search),
+    h("table", { class: "list fill-table" }, head, tbody),
+    h("div", { class: "fill-bar" }, del));
+  draw();
+  await dialog("管理記憶", body, [{ text: "關閉", kind: "primary", value: true }]);
   S = await api("state");
   if (current === "complete") show("complete");
 }

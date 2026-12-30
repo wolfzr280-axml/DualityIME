@@ -43,6 +43,32 @@ static class SettingsTest {
             // 選字模型 (#41): light as it comes, plus and max each reading 64 characters (engine/config.py)
             Check("選字模型 defaults", (string)cfg["lm_model"] == "light" && (int)cfg["lm_context_len_plus"] == 64 &&
                   (int)cfg["lm_context_len_max"] == 64, json.Serialize(cfg));
+            // 管理記憶: the lists of user.json; 刪除 puts the items in forget-items.json (two deletions kept), bumps
+            // forget_items, and the lists and counts leave them out at once (the engine does it at its next key)
+            File.WriteAllText(Path.Combine(dir, "user.json"), "{\"phrases\": {\"ㄌㄜ˙\": {\"了\": 2}, \"ㄌㄧㄠˇ\": {\"了\": 1}}, " +
+                "\"words\": {\"python\": 3, \"admin\": 2}, \"emails\": {\"me@example.com\": 1}, " +
+                "\"used\": {\"phrases\": {\"ㄌㄜ˙\": {\"了\": 20000}}, \"words\": {\"python\": 20001}}}", Encoding.UTF8);
+            var mmList = (Dictionary<string, object>)call("memoryList", null);
+            var mmPhrases = (List<object>)mmList["phrases"];
+            Check("memoryList lists phrases with their day, words, e-mails",
+                  mmPhrases.Count == 2 && json.Serialize(mmPhrases[0]) == "[\"ㄌㄜ˙\",\"了\",2,20000]" &&
+                  ((List<object>)mmList["words"]).Count == 2 && ((List<object>)mmList["emails"]).Count == 1, json.Serialize(mmList));
+            int mmHabits = (int)((Dictionary<string, object>)call("state", null))["remembered"];
+            call("forgetItems", new Dictionary<string, object> { { "phrases", new object[] { new object[] { "ㄌㄜ˙", "了" } } } });
+            call("forgetItems", new Dictionary<string, object> { { "words", new object[] { "python" } }, { "emails", new object[] { "me@example.com" } } });
+            var mmPend = (Dictionary<string, object>)json.DeserializeObject(File.ReadAllText(Path.Combine(dir, "forget-items.json"), Encoding.UTF8));
+            var mmCfg = (Dictionary<string, object>)json.DeserializeObject(File.ReadAllText(Path.Combine(dir, "config.json"), Encoding.UTF8));
+            Check("forgetItems keeps the deletion before it and bumps forget_items",
+                  json.Serialize(mmPend) == "{\"phrases\":[[\"ㄌㄜ˙\",\"了\"]],\"words\":[\"python\"],\"emails\":[\"me@example.com\"]}" &&
+                  (int)mmCfg["forget_items"] == 2, json.Serialize(mmPend) + " " + json.Serialize(mmCfg));
+            mmList = (Dictionary<string, object>)call("memoryList", null);
+            var mmAfter = (Dictionary<string, object>)call("state", null);
+            Check("memoryList and the counts leave out what waits for the engine (the other reading of 了 kept)",
+                  json.Serialize(mmList["phrases"]) == "[[\"ㄌㄧㄠˇ\",\"了\",1,null]]" && json.Serialize(mmList["words"]) == "[[\"admin\",2,null]]" &&
+                  ((List<object>)mmList["emails"]).Count == 0 && (int)mmAfter["remembered"] == mmHabits - 2 &&
+                  (int)mmAfter["rememberedEmails"] == 0, json.Serialize(mmList) + " " + mmAfter["remembered"]);
+            File.Delete(Path.Combine(dir, "user.json"));
+            File.Delete(Path.Combine(dir, "forget-items.json"));
             // 簡體輸出 (#32): off, its key off, Ctrl+F1 as it comes; a key that is no shortcut is refused
             Check("簡體輸出 defaults", !(bool)cfg["simplified"] && !(bool)cfg["simplified_hotkey"] &&
                   (string)cfg["simplified_key"] == "Ctrl+F1", json.Serialize(cfg));

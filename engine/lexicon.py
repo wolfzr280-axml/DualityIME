@@ -687,6 +687,7 @@ class UserModel:
         self.forgot = 0  # last Config.forget_words handled
         self.forgot_emails = 0  # last Config.forget_emails handled
         self.imported = 0  # last Config.import_memory handled (not kept: the file is gone once merged)
+        self.forgot_items = 0  # last Config.forget_items handled (not kept: the file is gone once done)
         # 個人詞庫, edited in the settings window (dictionary.json next to user.json)
         self.custom = {}       # reading key -> [phrase]
         self.custom_zhuyin = set()  # 注音文 in 個人詞庫 (ㄅㄨㄚ): offered where its keys are typed
@@ -1077,6 +1078,46 @@ class UserModel:
         if counter > self.forgot_emails:
             self.emails, self.email_used, self.forgot_emails = {}, {}, counter
             self.save()
+
+    def forget_items(self, counter):
+        """管理記憶 (the settings tool bumped counter): forget the items in forget-items.json, put next to
+        user.json, then remove it - {"phrases": [[reading key, phrase]...], "words": [...], "emails": [...]}."""
+        if counter <= self.forgot_items or not self.path:
+            return
+        self.forgot_items = counter
+        path = os.path.join(os.path.dirname(self.path), "forget-items.json")
+        try:
+            with open(path, encoding="utf-8-sig") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            return
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+        if not isinstance(data, dict):
+            return
+        simplified = self.simplified
+        self.set_simplified(False)  # (from the shared memory, as import_memory, #32)
+        try:
+            for item in data.get("phrases") or []:
+                if not (isinstance(item, list) and len(item) == 2 and all(isinstance(x, str) for x in item)):
+                    continue
+                key, phrase = item
+                for m in (self.phrases, self.phrase_used):
+                    bucket = m.get(key)
+                    if isinstance(bucket, dict):
+                        bucket.pop(phrase, None)
+                        if not bucket:
+                            del m[key]
+            for name, counts, days in (("words", self.words, self.word_used), ("emails", self.emails, self.email_used)):
+                for w in data.get(name) or []:
+                    if isinstance(w, str):
+                        counts.pop(w, None)
+                        days.pop(w, None)
+            self.save()
+        finally:
+            self.set_simplified(simplified)
 
     def import_memory(self, counter):
         """The settings tool restored a backup (counter bumped): merge import-memory.json, put next
