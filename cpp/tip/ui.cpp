@@ -580,7 +580,7 @@ void HintWindow::show(const std::wstring& text, const RECT& r, UINT ms, bool fol
 void HintWindow::move_to(const RECT& r) {
     double s = scale();
     if (below_) {  // (as ZhuyinTip::show places its box)
-        int gap = static_cast<int>(2 * s);
+        int gap = static_cast<int>((2 + offset) * s);
         RECT work = work_area(r);
         int x = std::max<int>(work.left, std::min<int>(r.left, work.right - w_));
         int y = r.bottom + gap;
@@ -588,7 +588,7 @@ void HintWindow::move_to(const RECT& r) {
         place(x, y, w_, h_);
         return;
     }
-    int x = r.right + static_cast<int>(3 * s);
+    int x = r.right + static_cast<int>((3 + offset) * s);
     int line = r.bottom - r.top;
     int y = line >= h_ ? r.top + (line - h_) / 2 : r.bottom - h_;  // a thin caret line: line up with its bottom
     RECT work = work_area(r);
@@ -639,7 +639,7 @@ void ZhuyinTip::show(const std::wstring& text, const RECT& r) {
     ReleaseDC(hwnd_, dc);
     int w = static_cast<int>((sz.cx + 2 * HINT_PAD_X) * s);
     int h = static_cast<int>((sz.cy + 2 * HINT_PAD_Y) * s);
-    int gap = static_cast<int>(2 * s);
+    int gap = static_cast<int>((2 + offset) * s);
     RECT work = work_area(r);
     int x = std::max<int>(work.left, std::min<int>(r.left, work.right - w));
     int y = r.bottom + gap;

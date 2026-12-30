@@ -728,7 +728,7 @@ function pageLook() {
     h("h1", {}, "外觀"),
     card(
       row("候選字視窗大小", "調整按 ↓ 選字時，候選字視窗與字體的顯示尺寸", segments(sizes, near, (v) => setConfig("cand_font_size", v), "候選字視窗大小")),
-      row("候選字視窗間距", "候選字視窗擋到正在打的字時，把它往下（或上）多移開一點", segments(offsets, nearOffset, (v) => setConfig("cand_offset_y", v), "候選字視窗間距")),
+      row("候選字視窗間距", "候選字視窗、補字提示或注音提示擋到正在打的字時，把它們多移開一點", segments(offsets, nearOffset, (v) => setConfig("cand_offset_y", v), "候選字視窗間距")),
       ...candLayoutRows(),
       row("符號鍵盤位置", "按「`」叫出的符號鍵盤可自由拖曳並記憶位置",
         h("button", { class: "btn", onclick: async () => { await api("resetKeyboard"); toast("已重設，符號鍵盤下次將跟隨游標顯示"); } }, "重設為跟隨游標")),

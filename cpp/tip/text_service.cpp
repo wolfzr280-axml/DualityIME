@@ -1636,6 +1636,7 @@ void TextService::place_ui(TfEditCookie ec, ITfContext* ctx) {
     }
     if (!state_.hint.empty() && state_.candidates.empty() && state_.symbol_page < 0) {
         if (!hint_win_) hint_win_ = std::make_unique<HintWindow>();
+        hint_win_->offset = cfg_.cand_offset_y;
         hint_win_->show(state_.hint, end_rc, 0, line_rect || !exact_end);
     } else if (hint_win_) {
         hint_win_->hide();
@@ -1652,6 +1653,7 @@ void TextService::place_ui(TfEditCookie ec, ITfContext* ctx) {
             at_rc = last_tip_rc_;
         }
         if (!tip_win_) tip_win_ = std::make_unique<ZhuyinTip>();
+        tip_win_->offset = cfg_.cand_offset_y;
         tip_win_->show(state_.zhuyin_tip, at_rc);
     } else if (tip_win_) {
         tip_win_->hide();

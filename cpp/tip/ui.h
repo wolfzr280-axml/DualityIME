@@ -143,6 +143,7 @@ public:
     // where what is typed next does not come out behind it (the 中／英 box)
     void show(const std::wstring& text, const RECT& text_rect, UINT ms = 0, bool follow_caret = false,
               bool below = false);
+    int offset = 0;  // kept this much more clear of the text (px at 96 dpi; the setting cand_offset_y)
     std::string look = "tip";  // its photo in 自訂外觀: "tip" (the Tab hint) or "mode" (the 中／英 box)
 
 protected:
@@ -161,6 +162,7 @@ public:
     // 英文字母＋注音提示: the zhuyin of the keys being typed, in a box under `at` (the first of
     // those keys in the text), like the ASUS IME; above it if there is no room below
     void show(const std::wstring& text, const RECT& at);
+    int offset = 0;  // kept this much more clear of the text (px at 96 dpi; the setting cand_offset_y)
 
 protected:
     void draw(HDC dc, int w, int h) override;
